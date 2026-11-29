@@ -1,0 +1,13 @@
+# Podatki ETN (preveliki, prenese jih uporabnik)
+data/raw/
+data/processed/
+
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Xcode
+DerivedData/
+xcuserdata/
+.DS_Store
