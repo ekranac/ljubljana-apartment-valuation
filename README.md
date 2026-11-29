@@ -1,12 +1,24 @@
 # What is an apartment in Ljubljana really worth?
 
-Prototype for an **“Estimate my apartment”** feature: enter location, floor area, year built and position in the building, get a market-price estimate with an **80% range**, plus a recommendation on whether the model is ready for production.
+A prototype apartment price estimator for Ljubljana: enter location, floor area, year built and position in the building, get a market-price estimate with an **80% range**, plus a recommendation on whether the model is ready for production.
 
 Built on the GURS **Real Estate Market Register (ETN)**, sales 2018–2026.
 
-**Open [`index.html`](index.html)** (double-click, no server or internet needed). It contains the estimator, the one-page summary for a non-technical audience (*Ready for production?*), the three market charts and the validation results, in English and Slovenian.
+## What eight years of sales reveal
 
-The analysis, step by step, is in [`analysis/analiza.ipynb`](analysis/analiza.ipynb).
+Measured on 15,622 apartment sales in Ljubljana, 2018–2026:
+
+- **Price per m² doubled:** €2,424 → €4,919 (2018 Q1 → 2026 Q2). The median apartment went from €142,000 to €282,000.
+- **Fewer sales, at higher prices:** about 178 sales a month in 2018–2019, 122 in 2024–2026.
+- **€300,000+ is becoming common:** 7% of sales were above it in 2018, 41% in 2026.
+- **The outskirts are catching up:** the cheapest third of areas rose by 82%, the priciest by 64%. The gap between the priciest and the cheapest area shrank from 1.46× to 1.29×.
+- **Small is expensive:** studios cost 18% more per m² than a typical apartment, and apartments under 35 m² rose by 86% against 73% for those over 80 m².
+- **All else equal:** a parking space adds 11% and a garage 9%. A basement apartment costs 14% less, a ground floor no less than an upper floor. A pre-1919 building trades 14% below a 1961–1980 block, one built from 2016 on 13% above.
+- **31% of the price is invisible in the data:** time of sale explains 49% of price differences, location 4%, size, age, position and extras 16%. The rest is condition, view and renovation, which no register records.
+- **New builds are vanishing from the data:** 9–28% of recorded sales in 2018–2024, only 2% in 2026. This comes from late reporting, not a collapse in construction.
+
+**👉 See the charts, the hypotheses behind each finding and try the estimator in [`index.html`](index.html).** Download the repository and double-click the file; it runs offline, in English and Slovenian. GitHub only shows its source.
+**📓 For the full analysis with code, open [`analysis/analiza.ipynb`](analysis/analiza.ipynb)**, which renders directly on GitHub.
 
 ## Results at a glance
 
@@ -49,9 +61,9 @@ brew install libomp            # macOS only
    make all
    ```
 
-   uv installs Python 3.12 and the exact package versions from `uv.lock`, then the pipeline runs `clean → eda → model → export` and writes `reports/`, `model/model.json` and `index.html`.
+   uv installs Python 3.12 and the exact package versions from `uv.lock`, then the pipeline runs `clean → eda → insights → model → export` and writes `reports/`, `model/model.json` and `index.html`.
 
-   Individual steps: `uv run etn clean | eda | model | export`. Re-execute the notebook with `make notebook`.
+   Individual steps: `uv run etn clean | eda | insights | model | export`. Re-execute the notebook with `make notebook`.
 
 Without uv: `pip install -r requirements.txt && pip install -e . && etn all` (Python 3.12).
 
@@ -76,12 +88,14 @@ The unit is a **deal**: one deal can contain an apartment, garage, parking, stor
 
 Every threshold lives in [`etn/config.py`](analysis/etn/config.py).
 
-### 2. Exploratory analysis (`etn/eda.py`)
+### 2. Exploratory analysis and insights (`etn/eda.py`, `etn/insights.py`)
 
 Three charts in [`reports/figures/`](reports/figures) (Slovenian, and English with the `_en` suffix):
 1. Median price/m² by quarter: **doubled since 2018**.
 2. Cadastral municipalities: the inner centre is the most expensive; Udmat (Vodmat) rose fastest. Resale apartments only, because the share of new builds per area swings a lot over time.
 3. Price/m² by size: **not linear**. Studios cost ~18% more per m² than a typical apartment.
+
+`etn/insights.py` adds findings for the page's *Insights* section ([`reports/insights.json`](reports/insights.json)): sales volume per month, the share of sales above €300,000, price convergence between cheap and expensive areas, growth by apartment size, "all else equal" premiums from a hedonic regression (parking, garage, position, building era), how much of the price the data can explain, and the disappearing share of new builds. Each finding is paired with a clearly labelled hypothesis.
 
 ### 3. Modelling (`etn/models.py`, `etn/price_index.py`)
 
@@ -95,7 +109,7 @@ Three charts in [`reports/figures/`](reports/figures) (Slovenian, and English wi
 - **Time-based split:** train 2018–2023, test 2024–2025. A random split lets the model learn from future prices. Measured with the same LightGBM, it reports 8.5% error instead of the honest 11.2%, and hides a −9% bias.
 - **Metrics:** MAPE and MdAPE, plus within ±10/20% and bias. RMSE on price is misleading: 48% of the squared error comes from the 10% most expensive apartments.
 - **Tuning without touching the test set:** the number of trees and the interval calibration use rolling-origin validation over 2020–2023 (each year predicted by a model trained on the years before it).
-- **80% intervals:** split conformal (constant width) and **CQR** (conformalized quantile regression, adaptive width). CQR is used in the app because it keeps coverage for rare locations and old buildings.
+- **80% intervals:** split conformal (constant width) and **CQR** (conformalized quantile regression, adaptive width). CQR is used in the estimator because it keeps coverage for rare locations and old buildings.
 - **Segments:** error and coverage for resale vs. new builds, size classes, rare locations, luxury, old buildings, ground floor… (`reports/validacija_segmenti.csv`).
 
 ### 5. Estimator page (`etn/export.py`, `etn/web/`)
@@ -119,12 +133,14 @@ analysis/
     load.py            read the yearly ETN ZIPs
     clean.py           cleaning pipeline with a step-by-step log
     eda.py             three charts (SL + EN) and tables
+    insights.py        market insights for the page (hedonic premiums, convergence, volume …)
+    labels.py          English names for the Slovenian columns and values
     features.py        target, temporal split, index nowcast
     price_index.py     hedonic quarterly price index
     models.py          baseline, ridge regression, LightGBM
     validate.py        time-based validation, rolling CV, conformal intervals, segments
     export.py          production model -> model.json + index.html, parity test
-    cli.py             `etn clean | eda | model | export | all`
+    cli.py             `etn clean | eda | insights | model | export | all`
     web/               page template, JS estimator, parity test
 data/raw/              ETN ZIPs (not in git)
 reports/               cleaning log, EDA tables, validation results, figures
