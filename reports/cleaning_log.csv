@@ -1,0 +1,17 @@
+korak,korak_ime,utemeljitev,poslov_pred,poslov_po,izloceno,izloceno_pct,izloceno_novogradenj
+0,Vsi kupoprodajni posli,"Vsi izvozi ETN KPP (cela Slovenija, vse datoteke)",292366,292366,0,0.0,0
+1,Obdobje 2018–2026,Datum sklenitve pogodbe od 1. 1. 2018 do zadnjega izvoza (leto datoteke ≠ leto sklenitve),292366,285315,7051,2.4,997
+2,MOL,Vsi deli stavb in zemljišča posla ležijo v občini Ljubljana,285315,31134,254181,89.1,14679
+3,Prosti trg,"Vrsta posla = prodaja na prostem trgu (brez dražb, povezanih oseb, lizinga)",31134,29981,1153,3.7,172
+4,Tržnost,"Obdrži tržne posle (1, 2) in posle v preverjanju (5, ločen nabor); izloči 3 in 4",29981,25729,4252,14.2,222
+5,Natanko eno stanovanje,Posli brez stanovanja ali z več stanovanji (cene ni mogoče razdeliti),25729,17515,8214,31.9,839
+6,Samo pritikline,"Poleg stanovanja le parkirna mesta, garaže, shrambe (ne poslovni prostori, hiše …)",17515,17185,330,1.9,122
+7,Samo pripadajoče zemljišče,"Zemljišča le vrste 5 (pripadajoče) ali 6 (delež dovoza/parkirišča); ne stavbna, kmetijska …",17185,16910,275,1.6,117
+8,Cel delež,"Prodan celoten delež stanovanja (1/1), ne solastniški delež",16910,16514,396,2.3,198
+9,Cena prisotna,Pogodbena cena je podana in > 0,16514,16512,2,0.0,0
+10,Površina,Površina dela stavbe med 15 in 400 m²,16512,16239,273,1.7,156
+11,Uporabna površina,Uporabna površina ≥ 60% površine dela stavbe (sicer so vštete terase/atriji in cena/m² ni primerljiva); manjkajoča ostane,16239,15763,476,2.9,180
+12,Leto izgradnje,Med 1500 in letom sklenitve + 3 (predprodaja),15763,15754,9,0.1,1
+13,Cena/m² – trde meje,"Cena/m² med 500 in 15000 € (napake vnosa, npr. 1 €)",15754,15747,7,0.0,5
+14,Cena/m² – robustni osamelci,|robustni z| log(cena/m²) znotraj leta sklenitve ≤ 4,15747,15622,125,0.8,23
+15,Tržnost 5 → ločen nabor,Posli v preverjanju (večinoma 2025) gredo v ločen nabor za občutljivostno analizo,15622,12574,3048,19.5,526
