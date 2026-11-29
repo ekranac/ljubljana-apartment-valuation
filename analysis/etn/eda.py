@@ -5,6 +5,8 @@ Verified market sales (codes 1, 2) end in 2025 with only 152 sales, so trends pa
 ones (2025 median 4,378 vs 4,369 EUR/m2), and every chart labels which set it uses.
 """
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -298,6 +300,12 @@ def run() -> dict:
         fig_area(area, el, lang)
 
     q.to_csv(C.REPORTS_DIR / "eda_cetrtletja.csv")
+    rel = ko[ko["zanesljivo"]]
+    (C.REPORTS_DIR / "eda_povzetek.json").write_text(json.dumps({
+        "elasticity": el,
+        "fastest_ko": rel["rast"].idxmax(),
+        "udmat_new_build_share": {"early": example[0], "late": example[1]},
+    }, indent=2, ensure_ascii=False))
     ko.to_csv(C.REPORTS_DIR / "eda_katastrske_obcine.csv")
     area.to_csv(C.REPORTS_DIR / "eda_povrsina.csv")
 
