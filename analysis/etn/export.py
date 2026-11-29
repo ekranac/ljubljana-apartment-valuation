@@ -16,7 +16,7 @@ from . import config as C
 from .eda import _ko_name
 from .features import RARE_KO_MIN, add_index, load, nowcast
 from .models import LGBM
-from .price_index import hedonic_index
+from .price_index import MIN_SALES_PER_QUARTER, hedonic_index
 from .validate import ALPHA
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -70,6 +70,10 @@ def build_model() -> tuple[dict, dict]:
 
     ref_q = everything["datum"].max().to_period("Q")
     index_now = float(nowcast(index, pd.Series([ref_q]))[0])
+    # quarters whose index rests on enough sales, for the "value over time" view on the page
+    sales_per_q = everything["datum"].dt.to_period("Q").value_counts()
+    index_history = [{"q": f"{q.year} Q{q.quarter}", "idx": float(v)} for q, v in index.items()
+                     if sales_per_q.get(q, 0) >= MIN_SALES_PER_QUARTER and q < ref_q]
     counts = train["ko"].value_counts()
     ko = {}
     for code, name in enumerate(point.ko_categories):
@@ -91,6 +95,7 @@ def build_model() -> tuple[dict, dict]:
         "refYear": int(ref_q.year),
         "refQuarter": f"{ref_q.year} Q{ref_q.quarter}",
         "indexNow": index_now,
+        "indexHistory": index_history,
         "cqrMargin": margin,
         "rareKoMin": RARE_KO_MIN,
         "luxuryThreshold": float(recent["cena"].quantile(0.9)),
