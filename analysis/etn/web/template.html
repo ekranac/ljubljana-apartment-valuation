@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ljubljana Apartment Valuation</title>
+<meta name="description" content="Prototype apartment price estimate for Ljubljana built on the GURS Real Estate Market Register, with an 80% range and a production recommendation.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #f0f0ed;
+  --text: #191919;
+  --text-2: #5e5e5e;
+  --border: #e2e2de;
+  --accent: #2370cd;
+  --accent-soft: #e3effd;
+  --band: #b6d5f8;
+  --ok: #006c10;
+  --ok-soft: #e4f4e6;
+  --warn: #8a5a00;
+  --warn-soft: #fff3d6;
+  --warn-edge: #fbb315;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121212;
+    --surface: #1c1c1c;
+    --surface-2: #262626;
+    --text: #efefef;
+    --text-2: #a3a3a3;
+    --border: #333333;
+    --accent: #519ced;
+    --accent-soft: #16283d;
+    --band: #1b64be;
+    --ok: #4fce62;
+    --ok-soft: #14301a;
+    --warn: #fbc350;
+    --warn-soft: #332608;
+    --warn-edge: #fbb315;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --surface: #1c1c1c;
+  --surface-2: #262626;
+  --text: #efefef;
+  --text-2: #a3a3a3;
+  --border: #333333;
+  --accent: #519ced;
+  --accent-soft: #16283d;
+  --band: #1b64be;
+  --ok: #4fce62;
+  --ok-soft: #14301a;
+  --warn: #fbc350;
+  --warn-soft: #332608;
+  --warn-edge: #fbb315;
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+header.top { padding: 48px 0 28px; }
+.eyebrow { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); margin: 0 0 10px; }
+h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.12; margin: 0 0 14px; letter-spacing: -0.02em; }
+h2 { font-size: clamp(22px, 3vw, 28px); line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+h3 { font-size: 17px; margin: 0 0 8px; }
+.lede { font-size: 18px; color: var(--text-2); max-width: 720px; margin: 0; }
+section { padding: 36px 0; border-top: 1px solid var(--border); }
+section > .wrap > p.sub { color: var(--text-2); margin: 0 0 22px; max-width: 760px; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; font-size: 14px; }
+nav.toc a { color: var(--text-2); text-decoration: none; border-bottom: 1px solid var(--border); }
+nav.toc a:hover { color: var(--text); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+/* calculator */
+.calc { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+@media (max-width: 860px) { .calc { grid-template-columns: 1fr; } }
+.calc form { padding: 24px; border-right: 1px solid var(--border); display: grid; gap: 16px; align-content: start; }
+@media (max-width: 860px) { .calc form { border-right: 0; border-bottom: 1px solid var(--border); } }
+.field { display: grid; gap: 6px; }
+.field label, .field .label { font-size: 14px; font-weight: 600; }
+.field .hint { font-size: 13px; color: var(--text-2); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input[type=number], select {
+  width: 100%; font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-height: 44px;
+}
+input[type=number]:focus-visible, select:focus-visible, input[type=checkbox]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.checks { display: grid; gap: 10px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); flex: none; }
+.check small { display: block; color: var(--text-2); font-size: 13px; }
+
+.result { padding: 28px 28px 24px; display: grid; gap: 18px; align-content: start; }
+.result .label { font-size: 14px; color: var(--text-2); margin: 0; }
+.price { font-size: clamp(40px, 6vw, 56px); font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin: 4px 0 6px; }
+.per-m2 { color: var(--text-2); margin: 0; }
+.range-text { margin: 0; font-size: 16px; }
+.range-text strong { white-space: nowrap; }
+.bar { position: relative; height: 44px; margin-top: 4px; }
+.bar .track { position: absolute; left: 0; right: 0; top: 14px; height: 10px; border-radius: 5px; background: var(--surface-2); }
+.bar .band { position: absolute; top: 14px; height: 10px; border-radius: 5px; background: var(--band); }
+.bar .mark { position: absolute; top: 6px; width: 4px; height: 26px; margin-left: -2px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.bar .ends { position: absolute; top: 30px; left: 0; right: 0; font-size: 12px; color: var(--text-2); }
+.bar .ends span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; white-space: nowrap; }
+.chip span[aria-hidden] { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; color: var(--surface); }
+.chip-ok { background: var(--ok-soft); color: var(--ok); }
+.chip-ok span[aria-hidden] { background: var(--ok); }
+.chip-warn { background: var(--warn-soft); color: var(--warn); }
+.chip-warn span[aria-hidden] { background: var(--warn-edge); color: #191919; }
+.warnings { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.warnings li { font-size: 14px; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); border-left: 3px solid var(--warn-edge); }
+.note { font-size: 13px; color: var(--text-2); margin: 0; }
+.error { color: var(--warn); font-weight: 600; }
+
+/* recommendation */
+.verdict { padding: 24px; border-left: 4px solid var(--accent); }
+.verdict p { margin: 0; }
+.verdict .big { font-size: 20px; font-weight: 650; margin-bottom: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+@media (max-width: 700px) { .stats { grid-template-columns: 1fr; } }
+.stat { padding: 18px 20px; }
+.stat .v { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.stat .k { font-size: 14px; color: var(--text-2); margin-top: 4px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+.cols .card { padding: 20px 22px; }
+.cols ul, .cols ol { margin: 0; padding-left: 20px; }
+.cols li { margin: 4px 0; }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th[scope=row], thead th:first-child { text-align: left; white-space: normal; }
+thead th { font-size: 13px; font-weight: 600; color: var(--text-2); vertical-align: bottom; }
+tr.best th, tr.best td { font-weight: 650; background: var(--accent-soft); }
+td:last-child .chip { margin-left: auto; }
+.foot { font-size: 13px; color: var(--text-2); margin: 10px 0 0; }
+
+figure { margin: 0 0 20px; }
+figure img { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; }
+figure.card { padding: 14px; }
+figcaption { font-size: 14px; color: var(--text-2); padding: 10px 4px 2px; }
+
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .facts { grid-template-columns: 1fr; } }
+.facts .card { padding: 18px 20px; }
+.facts p { margin: 0; font-size: 15px; }
+footer { padding: 28px 0 48px; font-size: 13px; color: var(--text-2); border-top: 1px solid var(--border); }
+
+/* header with language switch */
+.topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
+.topline .eyebrow { margin: 0; }
+.lang { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); flex: none; }
+.lang button {
+  font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .03em; color: var(--text-2);
+  background: transparent; border: 0; border-radius: 999px; padding: 6px 14px; min-height: 32px; cursor: pointer;
+}
+.lang button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.lang button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.table-card { margin-top: 12px; padding: 6px 10px; }
+.next { margin-top: 16px; padding: 20px 22px; }
+.next ol { margin: 0; padding-left: 20px; }
+.next li { margin: 4px 0; }
+.facts-gap { margin-top: 16px; }
+th.center { text-align: center; }
+</style>
+
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="topline">
+      <p class="eyebrow" data-i18n="eyebrow"></p>
+      <div class="lang" role="group" aria-label="Language / Jezik">
+        <button type="button" data-lang="en" lang="en">EN</button>
+        <button type="button" data-lang="sl" lang="sl">SI</button>
+      </div>
+    </div>
+    <h1 data-i18n="h1"></h1>
+    <p class="lede" data-i18n="lede"></p>
+    <nav class="toc" aria-label="Contents">
+      <a href="#ocena" data-i18n="toc1"></a>
+      <a href="#priporocilo" data-i18n="toc2"></a>
+      <a href="#trg" data-i18n="toc3"></a>
+      <a href="#validacija" data-i18n="toc4"></a>
+      <a href="#podatki" data-i18n="toc5"></a>
+    </nav>
+  </div>
+</header>
+
+<section id="ocena">
+  <div class="wrap">
+    <h2 data-i18n="calcH"></h2>
+    <p class="sub" data-i18n="calcSub"></p>
+    <div class="card calc">
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="ko" data-i18n="fKo"></label>
+          <select id="ko"></select>
+          <span class="hint" data-i18n="fKoHint"></span>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="povrsina" data-i18n="fArea"></label>
+            <input id="povrsina" type="number" inputmode="decimal" min="15" max="400" step="1" value="60">
+          </div>
+          <div class="field">
+            <label for="leto" data-i18n="fYear"></label>
+            <input id="leto" type="number" inputmode="numeric" min="1500" step="1" value="1975">
+          </div>
+        </div>
+        <div class="field">
+          <label for="lega" data-i18n="fLega"></label>
+          <select id="lega"></select>
+          <span class="hint" data-i18n="fLegaHint"></span>
+        </div>
+        <div class="field">
+          <span class="label" id="extras" data-i18n="fExtras"></span>
+          <div class="checks" role="group" aria-labelledby="extras">
+            <label class="check"><input type="checkbox" id="parking"> <span data-i18n="fParking"></span></label>
+            <label class="check"><input type="checkbox" id="garaza"> <span data-i18n="fGarage"></span></label>
+            <label class="check"><input type="checkbox" id="novogradnja"> <span><span data-i18n="fNew"></span><small data-i18n="fNewHint"></small></span></label>
+          </div>
+        </div>
+      </form>
+      <div class="result" aria-live="polite">
+        <div>
+          <p class="label" data-i18n="rLabel"></p>
+          <p class="price" id="price">–</p>
+          <p class="per-m2" id="perm2"></p>
+        </div>
+        <div>
+          <p class="range-text" id="range"></p>
+          <div class="bar" id="bar" aria-hidden="true">
+            <div class="track"></div><div class="band" id="band"></div><div class="mark" id="mark"></div>
+            <div class="ends"><span id="endLo"></span><span id="endHi"></span></div>
+          </div>
+        </div>
+        <div id="reliability"></div>
+        <ul class="warnings" id="warnings"></ul>
+        <p class="note" data-i18n="rNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="priporocilo">
+  <div class="wrap">
+    <h2 data-i18n="recH"></h2>
+    <p class="sub" data-i18n="recSub"></p>
+
+    <div class="card verdict">
+      <p class="big" data-i18n="recBig"></p>
+      <p data-i18n="recP"></p>
+    </div>
+
+    <div class="stats">
+      <div class="card stat"><div class="v" data-i18n="stat1V"></div><div class="k" data-i18n="stat1K"></div></div>
+      <div class="card stat"><div class="v" data-i18n="stat2V"></div><div class="k" data-i18n="stat2K"></div></div>
+      <div class="card stat"><div class="v" data-i18n="stat3V"></div><div class="k" data-i18n="stat3K"></div></div>
+    </div>
+
+    <div class="cols">
+      <div class="card">
+        <h3 data-i18n="goodH"></h3>
+        <ul data-i18n="goodList"></ul>
+      </div>
+      <div class="card">
+        <h3 data-i18n="badH"></h3>
+        <ul data-i18n="badList"></ul>
+      </div>
+    </div>
+
+    <div class="table-wrap card table-card">
+      <table>
+        <thead><tr>
+          <th scope="col" data-i18n="segHSegment"></th><th scope="col" data-i18n="segHN"></th>
+          <th scope="col" data-i18n="segHErr"></th><th scope="col" data-i18n="segHCov"></th>
+          <th scope="col" data-i18n="segHStatus"></th>
+        </tr></thead>
+        <tbody id="segRows"></tbody>
+      </table>
+    </div>
+    <p class="foot" data-i18n="segFoot"></p>
+
+    <div class="card next">
+      <h3 data-i18n="nextH"></h3>
+      <ol data-i18n="nextList"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="trg">
+  <div class="wrap">
+    <h2 data-i18n="mktH"></h2>
+    <p class="sub" data-i18n="mktSub"></p>
+    <figure class="card"><img data-fig="0" alt=""><figcaption data-i18n="fig1Cap"></figcaption></figure>
+    <figure class="card"><img data-fig="1" alt=""><figcaption data-i18n="fig2Cap"></figcaption></figure>
+    <figure class="card"><img data-fig="2" alt=""><figcaption data-i18n="fig3Cap"></figcaption></figure>
+  </div>
+</section>
+
+<section id="validacija">
+  <div class="wrap">
+    <h2 data-i18n="valH"></h2>
+    <p class="sub" data-i18n="valSub"></p>
+
+    <div class="table-wrap card table-card">
+      <table>
+        <thead>
+          <tr><th scope="col" rowspan="2" data-i18n="thModel"></th><th scope="colgroup" colspan="2" class="center" data-i18n="thNoIdx"></th><th scope="colgroup" colspan="3" class="center" data-i18n="thIdx"></th></tr>
+          <tr><th scope="col" data-i18n="thErr"></th><th scope="col" data-i18n="thBias"></th><th scope="col" data-i18n="thErr"></th><th scope="col" data-i18n="thBias"></th><th scope="col" data-i18n="thW20"></th></tr>
+        </thead>
+        <tbody id="modelRows"></tbody>
+      </table>
+    </div>
+    <p class="foot" data-i18n="valFoot"></p>
+
+    <div class="facts facts-gap">
+      <div class="card"><h3 data-i18n="rndH"></h3><p data-i18n="rndP"></p></div>
+      <div class="card"><h3 data-i18n="rmseH"></h3><p data-i18n="rmseP"></p></div>
+      <div class="card"><h3 data-i18n="idxH"></h3><p data-i18n="idxP"></p></div>
+      <div class="card"><h3 data-i18n="intH"></h3><p data-i18n="intP"></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="podatki">
+  <div class="wrap">
+    <h2 data-i18n="dataH"></h2>
+    <p class="sub" data-i18n="dataSub"></p>
+    <div class="facts">
+      <div class="card"><h3 data-i18n="d1H"></h3><p data-i18n="d1P"></p></div>
+      <div class="card"><h3 data-i18n="d2H"></h3><p data-i18n="d2P"></p></div>
+      <div class="card"><h3 data-i18n="d3H"></h3><p data-i18n="d3P"></p></div>
+      <div class="card"><h3 data-i18n="d4H"></h3><p data-i18n="d4P"></p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" data-i18n="footer"></div>
+</footer>
+
+<script type="application/json" id="model">{{MODEL_JSON}}</script>
+<script type="application/json" id="report">{{REPORT_JSON}}</script>
+<script>
+{{PREDICT_JS}}
+</script>
+<script>
+"use strict";
+(function () {
+  const model = JSON.parse(document.getElementById("model").textContent);
+  const R = JSON.parse(document.getElementById("report").textContent);
+  const $ = (id) => document.getElementById(id);
+
+  // ---- number formatting per language -------------------------------------------------
+  function formatter(lang) {
+    const loc = lang === "sl" ? "sl-SI" : "en-GB";
+    const num = (x, d) => new Intl.NumberFormat(loc, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" }).format(x);
+    return {
+      int: (x) => num(x, 0),
+      pct(x, d = 1, sign = false) {
+        const v = x * 100;
+        const s = (sign && v > 0 ? "+" : "") + num(v, d).replace("-", "−");
+        return lang === "sl" ? `${s} %` : `${s}%`;
+      },
+      eur(x, step = 1) {
+        const s = num(Math.round(x / step) * step, 0);
+        return lang === "sl" ? `${s} €` : `€${s}`;
+      },
+    };
+  }
+
+  // ---- texts -------------------------------------------------------------------------------
+  const T = {
+    en: {
+      docTitle: "Ljubljana Apartment Valuation",
+      eyebrow: "Prototype · Real Estate Market Register (GURS) 2018–2026",
+      h1: "What is an apartment in Ljubljana really worth?",
+      lede: (f) => `An estimate of an apartment's market price in Ljubljana with an 80% range. The model learned from ${f.int(R.nMarket)} verified sales; prices are brought to the market level of ${R.refQuarter}.`,
+      toc1: "Estimate an apartment", toc2: "Ready for production?", toc3: "The market in three charts", toc4: "How I validated the model", toc5: "Data",
+      calcH: "Estimate my apartment",
+      calcSub: "Enter the location and the basics. The estimate is computed instantly in your browser; nothing is sent anywhere.",
+      fKo: "Location (cadastral municipality)",
+      fKoHint: "Official cadastral names; the everyday name is in brackets where it differs.",
+      fArea: "Floor area (m²)", fYear: "Year built", fLega: "Position in the building",
+      fLegaHint: "The exact floor has not been recorded since 2020, so the model only knows the position.",
+      fExtras: "Extras", fParking: "Parking space", fGarage: "Garage", fNew: "New build", fNewHint: "First purchase from the developer",
+      lega: { nadstropje: "Upper floor", "pritličje": "Ground floor", mansarda: "Attic", klet: "Basement / semi-basement" },
+      rLabel: "Estimated market price",
+      perM2: (v) => `≈ ${v} per m²`,
+      range: (lo, hi) => `80% of similar apartments sell between <strong>${lo}</strong> and <strong>${hi}</strong>.`,
+      ok: "Reliable segment", warn: "Less reliable estimate",
+      rNote: "The model does not know the apartment's condition, renovation, view, energy rating or lift. Treat the estimate as a starting point, not an official valuation.",
+      errArea: "Floor area must be between 15 and 400 m².",
+      errYear: (max) => `Year built must be between 1500 and ${max}.`,
+      w: {
+        rareKo: (w, f) => `Rare location (${w.label}): the model learned from only ${f.int(w.count)} sales here; for rare locations the typical error is ${f.pct(model.segments.rareKo, 0)}.`,
+        newBuild: () => "New build: developers often do not report sales, so new builds are under-represented in the data. The estimate may be well below the developer's price list.",
+        large: (w, f) => `Large apartment: above 100 m² the typical error is ${f.pct(model.segments.large, 0)}, and the range covers only ${f.pct(model.segments.largeCov, 0)} of sales instead of 80%.`,
+        luxury: (w, f) => `Luxury segment: for the most expensive 10% of apartments the range covers only ${f.pct(model.segments.luxuryCov, 0)} of sales instead of 80%; true prices are more often outside it.`,
+        old: (w, f) => `Building older than 100 years: condition varies a lot; typical error ${f.pct(model.segments.old, 0)}.`,
+        position: () => "Attic and basement apartments are rare in the data, so the estimate is less reliable.",
+      },
+      recH: "Ready for production?",
+      recSub: "One-page summary for the product team.",
+      recBig: "Yes, as a beta feature for resale apartments, with a mandatory price range and warnings. Not as an “official valuation”.",
+      recP: (f) => `For a typical resale apartment in Ljubljana, half of the estimates are within ${f.pct(R.mdape)} of the actual price, and the range is honestly calibrated. The model is noticeably weaker for new builds (the data is biased), very large apartments, old buildings and rare locations, and for luxury apartments the range is too narrow. There, the app must say so clearly or hide the estimate.`,
+      stat1V: (f) => f.pct(R.mdape), stat1K: "typical error (median) on 2024–2025 sales the model never saw",
+      stat2V: (f) => f.pct(R.w20, 0), stat2K: "of estimates are within ±20% of the actual price",
+      stat3V: (f) => f.pct(R.cov2026, 0), stat3K: "of 2026 sales fall inside the 80% range (target: 80%)",
+      goodH: "Where the model is reliable",
+      goodList: "<li>Resale apartments of 35–100 m² (most of the market).</li><li>Locations with enough sales: Bežigrad, Šiška, Vič, the centre, Moste …</li><li>When the market is stable or rises predictably; the price level is updated from the latest sales.</li>",
+      badH: "Where it is not (and why)",
+      badList: (f) => `<li><strong>New builds:</strong> developers often do not report sales; the latest data has almost none.</li><li><strong>Luxury and large apartments:</strong> few examples, and the price depends on things we cannot see; the range covers fewer than 80% of them.</li><li><strong>Rare locations</strong> (under 30 sales in 8 years) and buildings older than 100 years: a larger typical error.</li><li><strong>Fast market changes:</strong> on 2026 sales the model underestimates by ${f.pct(Math.abs(R.bias2026))}.</li>`,
+      segHSegment: "Segment (test 2024–2025)", segHN: "Sales", segHErr: "Typical error", segHCov: "80% range coverage", segHStatus: "Verdict",
+      segOk: "reliable", segWarn: "use with care",
+      seg: { resale: "Resale apartments", mid: "Apartments of 35–100 m²", common: "Common locations", studio: "Studios (under 35 m²)", newBuild: "New builds*", large: "Large apartments (over 100 m²)", luxury: "Luxury segment (top 10% by price)", old: "Buildings older than 100 years", rareKo: "Rare locations (under 30 sales)" },
+      segFoot: "* New builds even show a low error in the test, but we only see the ones that were reported. Most of the primary market is missing, so we do not trust this number.",
+      nextH: "What I would do next",
+      nextList: "<li><strong>More precise location:</strong> an address or a point on the map instead of the cadastral municipality (distance to the centre, schools, public transport).</li><li><strong>Condition data:</strong> renovation, energy rating, lift, floor (e.g. from listings or from the user).</li><li><strong>New builds from another source:</strong> developer price lists or listings, to reduce the bias.</li><li><strong>Monthly price-index updates</strong> and monitoring of the error on new sales; retraining every quarter.</li><li><strong>A/B test in the app:</strong> do the range and warnings increase user trust?</li>",
+      mktH: "The market in three charts",
+      mktSub: "What the product team needs to know about the Ljubljana market before trusting the estimate.",
+      figAlt: [
+        (f) => `Median price per square metre by quarter, 2018 to 2026: from ${f.eur(R.qFirst)} to ${f.eur(R.qLast)}; verified and unverified sales agree.`,
+        "Median price per square metre of resale apartments 2024–2026 by cadastral municipality, with growth since 2018–2019; the inner centre is the most expensive and Udmat (Vodmat) rose fastest.",
+        (f) => `Price per square metre by size: the smallest apartments ${f.pct(R.areaSmall, 0)} above a typical apartment, apartments over 130 m² ${f.pct(-R.areaLarge, 0)} below it.`,
+      ],
+      fig1Cap: "<strong>Prices move fast.</strong> A model trained on old data would systematically underestimate unless the price level is kept up to date.",
+      fig2Cap: "<strong>Location is the strongest factor</strong>, yet the differences between neighbouring districts are smaller than those between apartments within one district.",
+      fig3Cap: "<strong>Price does not grow in proportion to size.</strong> A simple “price/m² × area” therefore underestimates studios and overestimates large apartments.",
+      valH: "How I validated the model",
+      valSub: (f) => `The model learned from 2018–2023 sales (${f.int(R.nTrain)}) and was tested on 2024–2025 sales (${f.int(R.nTest)}) it had never seen. Just like in production: learn from the past, estimate the future.`,
+      thModel: "Model", thNoIdx: "Without price index", thIdx: "With price index", thErr: "Typical error", thBias: "Bias", thW20: "Within ±20%",
+      models: { baseline: "Baseline (median per KO)", linear: "Linear regression", lgbm: "LightGBM" },
+      valFoot: (f) => `Typical error = median absolute percentage error (MdAPE). Bias = median signed error; negative means underestimation. MAPE of the best model: ${f.pct(R.mape)}.`,
+      rndH: "Why not a random split",
+      rndP: (f) => `With a random split, the same model reaches ${f.pct(R.rndMdape)} error and almost no bias (${f.pct(R.rndBias, 1, true)}). With an honest time-based split: ${f.pct(R.noidxMdape)} and ${f.pct(R.noidxBias, 1, true)}. A random split lets the model learn from future prices, so it looks much better than it really is.`,
+      rmseH: "Why not RMSE",
+      rmseP: (f) => `The best model's RMSE is ${f.eur(R.rmseEur)}, but ${f.pct(R.rmseTop10, 0)} of the squared error comes from the 10% most expensive apartments. RMSE mostly measures the luxury segment. Users think in percentages, so I measure MAPE and MdAPE.`,
+      idxH: "Price index",
+      idxP: "Tree models cannot extend a trend. The model therefore estimates how much more or less expensive an apartment is than a typical one, while the market level comes from a hedonic index (comparing like with like), projected from the last known quarter and the past year's growth.",
+      intH: "Ranges that hold",
+      intP: (f) => `The 80% range comes from quantile regression, calibrated with conformal prediction on 2020–2023. On the 2024–2025 test it covers ${f.pct(R.covTest, 0)} of sales (slightly too wide), on 2026 sales ${f.pct(R.cov2026, 0)}. Typical width is ±${f.pct(R.halfWidth, 0)}.`,
+      dataH: "Data",
+      dataSub: "Real Estate Market Register (GURS), sales 2018–2026, export of 21 November 2026.",
+      d1H: (f) => `From ${f.int(R.nRaw)} transactions to ${f.int(R.nMarket)} sales`,
+      d1P: "Kept: open-market deals in Ljubljana with exactly one apartment (plus an optional parking space, garage or storage), sold in full, with a plausible price and area. Every step is logged in <code>reports/cleaning_log.csv</code>.",
+      d2H: "The latest data is not verified yet",
+      d2P: (f) => `GURS has not yet verified most 2025 and 2026 sales (${f.int(R.nReview)} sales “under review”). Their prices match verified sales, so I use them for the price index and for an extra test on ${f.int(R.n2026)} sales from 2026: typical error ${f.pct(R.mdape2026)}.`,
+      d3H: "Bias against new builds",
+      d3P: "Despite the legal obligation, developers often do not report sales. New builds are almost absent from the latest sales, and they stay under review much longer than resale apartments.",
+      d4H: "What is missing",
+      d4P: "The exact floor (not recorded since 2020), condition and fittings, the exact address in the model. The deal price also covers parking and storage; it cannot be split, so the model uses them as features.",
+      footer: (f) => `Source: GURS, Real Estate Market Register (public access). Model: LightGBM (${f.int(R.nTrees)} trees) with a price index and conformal ranges. The estimate runs entirely in the browser.`,
+    },
+    sl: {
+      docTitle: "Cenilec stanovanj Ljubljana",
+      eyebrow: "Prototip · Evidenca trga nepremičnin (GURS) 2018–2026",
+      h1: "Koliko je vredno stanovanje v&nbsp;Ljubljani?",
+      lede: (f) => `Ocena tržne cene stanovanja v MOL z 80-% intervalom. Model se je učil na ${f.int(R.nMarket)} preverjenih prodajah, cene so preračunane na raven trga v ${R.refQuarter}.`,
+      toc1: "Oceni stanovanje", toc2: "Ali gre v produkcijo?", toc3: "Trg v treh grafih", toc4: "Kako sem preveril model", toc5: "Podatki",
+      calcH: "Oceni moje stanovanje",
+      calcSub: "Vnesi lokacijo in osnovne podatke. Ocena se izračuna sproti, v brskalniku, brez pošiljanja podatkov.",
+      fKo: "Lokacija (katastrska občina)",
+      fKoHint: "Uradna imena katastrskih občin; v oklepaju je domače ime, kjer se razlikuje.",
+      fArea: "Površina (m²)", fYear: "Leto izgradnje", fLega: "Lega v stavbi",
+      fLegaHint: "Točno nadstropje v podatkih od leta 2020 ni več izpolnjeno, zato model pozna le lego.",
+      fExtras: "Dodatno", fParking: "Parkirno mesto", fGarage: "Garaža", fNew: "Novogradnja", fNewHint: "Prvi nakup od investitorja",
+      lega: { nadstropje: "Nadstropje", "pritličje": "Pritličje", mansarda: "Mansarda", klet: "Klet / suteren" },
+      rLabel: "Ocenjena tržna cena",
+      perM2: (v) => `≈ ${v} na m²`,
+      range: (lo, hi) => `80 % podobnih stanovanj se proda med <strong>${lo}</strong> in <strong>${hi}</strong>.`,
+      ok: "Zanesljiv segment", warn: "Manj zanesljiva ocena",
+      rNote: "Model ne pozna stanja stanovanja, prenove, razgleda, energetskega razreda ali dvigala. Ocena je izhodišče za pogovor, ne uradna cenitev.",
+      errArea: "Površina mora biti med 15 in 400 m².",
+      errYear: (max) => `Leto izgradnje mora biti med 1500 in ${max}.`,
+      w: {
+        rareKo: (w, f) => `Redka lokacija (${w.label}): model se je učil le na ${f.int(w.count)} prodajah s te lokacije; pri redkih lokacijah je tipična napaka ${f.pct(model.segments.rareKo, 0)}.`,
+        newBuild: () => "Novogradnja: investitorji pogosto ne poročajo prodaj, zato so novogradnje v podatkih podzastopane. Ocena je lahko precej nižja od cene v ceniku investitorja.",
+        large: (w, f) => `Veliko stanovanje: za stanovanja nad 100 m² je tipična napaka ${f.pct(model.segments.large, 0)}, interval pa pokrije le ${f.pct(model.segments.largeCov, 0)} prodaj namesto 80 %.`,
+        luxury: (w, f) => `Luksuzni segment: pri najdražjih 10 % stanovanj interval pokrije le ${f.pct(model.segments.luxuryCov, 0)} prodaj namesto 80 %; dejanska cena je pogosteje zunaj njega.`,
+        old: (w, f) => `Stavba je starejša od 100 let: stanje je zelo raznoliko, tipična napaka ${f.pct(model.segments.old, 0)}.`,
+        position: () => "Lega (mansarda, klet) je v podatkih redka, zato je ocena manj zanesljiva.",
+      },
+      recH: "Ali gre v produkcijo?",
+      recSub: "Enostranski povzetek za produktno ekipo.",
+      recBig: "Da, kot beta funkcija za rabljena stanovanja, z obveznim intervalom in opozorili. Ne kot »uradna cenitev«.",
+      recP: (f) => `Za tipično rabljeno stanovanje v Ljubljani je ocena v polovici primerov oddaljena manj kot ${f.pct(R.mdape)} od dejanske cene, interval pa je pošteno umerjen. Za novogradnje (pristranski podatki), zelo velika stanovanja, stare stavbe in redke lokacije je model opazno slabši, pri luksuznih stanovanjih pa je interval preozek. Tam mora app to jasno povedati ali oceno skriti.`,
+      stat1V: (f) => f.pct(R.mdape), stat1K: "tipična napaka ocene (mediana) na prodajah 2024–2025, ki jih model ni videl",
+      stat2V: (f) => f.pct(R.w20, 0), stat2K: "ocen je znotraj ±20 % dejanske cene",
+      stat3V: (f) => f.pct(R.cov2026, 0), stat3K: "prodaj 2026 pade v 80-% interval (cilj: 80 %)",
+      goodH: "Kje je model zanesljiv",
+      goodList: "<li>Rabljena stanovanja od 35 do 100 m² (večina trga).</li><li>Lokacije z dovolj prodajami: Bežigrad, Šiška, Vič, center, Moste …</li><li>Ko je trg stabilen ali raste predvidljivo; raven cen se posodablja iz najnovejših prodaj.</li>",
+      badH: "Kje ni (in zakaj)",
+      badList: (f) => `<li><strong>Novogradnje:</strong> investitorji pogosto ne poročajo prodaj; v najnovejših podatkih jih skoraj ni.</li><li><strong>Luksuz in velika stanovanja:</strong> malo primerov, cena je odvisna od stvari, ki jih ne vidimo; interval jih pokrije manj kot 80 %.</li><li><strong>Redke lokacije</strong> (pod 30 prodaj v 8 letih) in stavbe, starejše od 100 let: večja tipična napaka.</li><li><strong>Hitre spremembe trga:</strong> na prodajah 2026 model podcenjuje za ${f.pct(Math.abs(R.bias2026))}.</li>`,
+      segHSegment: "Segment (test 2024–2025)", segHN: "Prodaj", segHErr: "Tipična napaka", segHCov: "Pokritost 80-% intervala", segHStatus: "Ocena",
+      segOk: "zanesljivo", segWarn: "previdno",
+      seg: { resale: "Rabljena stanovanja", mid: "Stanovanja 35–100 m²", common: "Pogoste lokacije", studio: "Garsonjere (pod 35 m²)", newBuild: "Novogradnje*", large: "Velika stanovanja (nad 100 m²)", luxury: "Luksuzni segment (najdražjih 10 %)", old: "Stavbe, starejše od 100 let", rareKo: "Redke lokacije (pod 30 prodaj)" },
+      segFoot: "* Novogradnje imajo na testu celo nizko napako, a vidimo le tiste, ki so bile prijavljene. Večina primarnega trga manjka, zato tej številki ne zaupamo.",
+      nextH: "Kaj bi naredil naslednje",
+      nextList: "<li><strong>Natančnejša lokacija:</strong> naslov ali točka na zemljevidu namesto katastrske občine (razdalja do centra, šol, LPP).</li><li><strong>Podatki o stanju:</strong> prenova, energetski razred, dvigalo, nadstropje (npr. iz oglasov ali od uporabnika).</li><li><strong>Novogradnje iz drugega vira:</strong> ceniki investitorjev ali oglasi, da zmanjšamo pristranskost.</li><li><strong>Mesečno posodabljanje indeksa</strong> in spremljanje napake na novih prodajah; ponovno učenje vsako četrtletje.</li><li><strong>A/B test v appu:</strong> ali interval in opozorila povečajo zaupanje uporabnikov.</li>",
+      mktH: "Trg v treh grafih",
+      mktSub: "Kar mora produktna ekipa vedeti o ljubljanskem trgu, preden zaupa oceni.",
+      figAlt: [
+        (f) => `Mediana cene na kvadratni meter po četrtletjih od 2018 do 2026: z ${f.eur(R.qFirst)} na ${f.eur(R.qLast)}, preverjene in nepreverjene prodaje se ujemajo.`,
+        "Mediana cene na kvadratni meter rabljenih stanovanj 2024–2026 po katastrskih občinah z rastjo od 2018–2019; najdražje je ožje središče, najhitreje je dražil Udmat (Vodmat).",
+        (f) => `Cena na kvadratni meter glede na velikost: najmanjša stanovanja ${f.pct(R.areaSmall, 0)} nad tipičnim stanovanjem, stanovanja nad 130 m² ${f.pct(-R.areaLarge, 0)} pod njim.`,
+      ],
+      fig1Cap: "<strong>Cene se spreminjajo hitro.</strong> Model, naučen na starih podatkih, bi brez posodabljanja ravni cen sistematično podcenjeval.",
+      fig2Cap: "<strong>Lokacija je najmočnejši dejavnik</strong>, a razlike med sosednjimi četrtmi so manjše od razlik med stanovanji v isti četrti.",
+      fig3Cap: "<strong>Cena ne raste sorazmerno s površino.</strong> Preprosto »cena/m² × površina« zato garsonjere podcenjuje, velika stanovanja pa precenjuje.",
+      valH: "Kako sem preveril model",
+      valSub: (f) => `Model se je učil na prodajah 2018–2023 (${f.int(R.nTrain)}) in bil preizkušen na prodajah 2024–2025 (${f.int(R.nTest)}), ki jih ni nikoli videl. Tako kot v produkciji: učiš se na preteklosti, ocenjuješ prihodnost.`,
+      thModel: "Model", thNoIdx: "Brez indeksa cen", thIdx: "Z indeksom cen", thErr: "Tipična napaka", thBias: "Pristranskost", thW20: "Znotraj ±20 %",
+      models: { baseline: "Baseline (mediana KO)", linear: "Linearna regresija", lgbm: "LightGBM" },
+      valFoot: (f) => `Tipična napaka = mediana absolutne odstotne napake (MdAPE). Pristranskost = mediana napake z znakom; negativna pomeni podcenjevanje. MAPE najboljšega modela: ${f.pct(R.mape)}.`,
+      rndH: "Zakaj ne naključni split",
+      rndP: (f) => `Isti model z naključno delitvijo podatkov doseže ${f.pct(R.rndMdape)} napake in skoraj nič pristranskosti (${f.pct(R.rndBias, 1, true)}). S pošteno časovno delitvijo: ${f.pct(R.noidxMdape)} in ${f.pct(R.noidxBias, 1, true)}. Naključni split dovoli modelu, da se uči iz prihodnjih cen, in je zato videti precej boljši, kot je.`,
+      rmseH: "Zakaj ne RMSE",
+      rmseP: (f) => `RMSE najboljšega modela je ${f.eur(R.rmseEur)}, a ${f.pct(R.rmseTop10, 0)} kvadratne napake prispeva 10 % najdražjih stanovanj. RMSE torej meri predvsem luksuzni segment. Uporabnika zanima odstotek, zato merim MAPE in MdAPE.`,
+      idxH: "Indeks cen",
+      idxP: "Drevesni modeli ne znajo nadaljevati trenda. Model zato oceni, koliko je stanovanje dražje ali cenejše od tipičnega, raven trga pa da hedonski indeks (primerja enako z enakim), napovedan iz zadnjega znanega četrtletja in rasti zadnjega leta.",
+      intH: "Intervali, ki držijo",
+      intP: (f) => `80-% interval je narejen s kvantilno regresijo in umerjen s conformal prediction na letih 2020–2023. Na testu 2024–2025 pokrije ${f.pct(R.covTest, 0)} prodaj (malo preširok), na prodajah 2026 pa ${f.pct(R.cov2026, 0)}. Tipična širina je ±${f.pct(R.halfWidth, 0)}.`,
+      dataH: "Podatki",
+      dataSub: "Evidenca trga nepremičnin (GURS), kupoprodajni posli 2018–2026, izvoz 21. 11. 2026.",
+      d1H: (f) => `Od ${f.int(R.nRaw)} poslov do ${f.int(R.nMarket)} prodaj`,
+      d1P: "Obdržani so posli v MOL na prostem trgu, z natanko enim stanovanjem (in morebitnim parkirnim mestom, garažo, shrambo), prodanim v celoti, z razumno ceno in površino. Vsak korak je dokumentiran v <code>reports/cleaning_log.csv</code>.",
+      d2H: "Najnovejši podatki še niso preverjeni",
+      d2P: (f) => `GURS za 2025 in 2026 še ni preveril večine prodaj (${f.int(R.nReview)} prodaj »v preverjanju«). Cene teh prodaj se ujemajo s preverjenimi, zato jih uporabljam za indeks cen in za dodatni preizkus na ${f.int(R.n2026)} prodajah 2026: tipična napaka ${f.pct(R.mdape2026)}.`,
+      d3H: "Pristranskost proti novogradnjam",
+      d3P: "Investitorji kljub zakonski obvezi pogosto ne poročajo prodaj. Med najnovejšimi prodajami so novogradnje skoraj odsotne, novogradnje pa ostajajo v preverjanju precej dlje kot rabljena stanovanja.",
+      d4H: "Kaj manjka",
+      d4P: "Točno nadstropje (od 2020 ni izpolnjeno), stanje in opremljenost, točen naslov v modelu. Cena posla vključuje tudi pritikline; teh ni mogoče ločiti, zato jih model upošteva kot značilke.",
+      footer: (f) => `Vir: GURS, Evidenca trga nepremičnin (javni vpogled). Model: LightGBM (${f.int(R.nTrees)} dreves) z indeksom cen in conformal intervali. Ocena teče v celoti v brskalniku.`,
+    },
+  };
+
+  let lang = "en";
+  let f = formatter(lang);
+  const text = (key) => { const v = T[lang][key]; return typeof v === "function" ? v(f) : v; };
+
+  // ---- static content ------------------------------------------------------------------
+  function renderStatic() {
+    document.documentElement.lang = lang;
+    document.title = T[lang].docTitle;
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.innerHTML = text(el.dataset.i18n); });
+    document.querySelectorAll("img[data-fig]").forEach((img) => {
+      const i = Number(img.dataset.fig);
+      img.src = R.figures[lang][i];
+      const alt = T[lang].figAlt[i];
+      img.alt = typeof alt === "function" ? alt(f) : alt;
+    });
+    document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+
+    const chip = (weak) => weak
+      ? `<span class="chip chip-warn"><span aria-hidden="true">!</span> ${T[lang].segWarn}</span>`
+      : `<span class="chip chip-ok"><span aria-hidden="true">✓</span> ${T[lang].segOk}</span>`;
+    $("segRows").innerHTML = R.segments.map((s) =>
+      `<tr><th scope="row">${T[lang].seg[s.key]}</th><td>${f.int(s.n)}</td><td>${f.pct(s.mdape)}</td><td>${f.pct(s.cov, 0)}</td><td>${chip(s.weak)}</td></tr>`).join("");
+    $("modelRows").innerHTML = R.models.map((m) =>
+      `<tr${m.key === "lgbm" ? ' class="best"' : ""}><th scope="row">${T[lang].models[m.key]}</th>` +
+      `<td>${f.pct(m.no.mdape)}</td><td>${f.pct(m.no.bias, 1, true)}</td>` +
+      `<td>${f.pct(m.yes.mdape)}</td><td>${f.pct(m.yes.bias, 1, true)}</td><td>${f.pct(m.yes.w20, 0)}</td></tr>`).join("");
+
+    const legaSel = $("lega"), current = legaSel.value || "nadstropje";
+    legaSel.innerHTML = "";
+    model.legaChoices.forEach((l) => legaSel.add(new Option(T[lang].lega[l] || l, l)));
+    legaSel.value = current;
+  }
+
+  // ---- calculator --------------------------------------------------------------------------
+  const koSelect = $("ko");
+  Object.entries(model.ko)
+    .sort((a, b) => a[1].label.localeCompare(b[1].label, "sl"))
+    .forEach(([key, v]) => koSelect.add(new Option(v.label, key)));
+  koSelect.value = model.ko["BEŽIGRAD"] ? "BEŽIGRAD" : koSelect.options[0].value;
+  $("leto").max = model.refYear + 3;
+
+  function renderEstimate() {
+    const input = {
+      ko: koSelect.value,
+      povrsina: parseFloat($("povrsina").value),
+      letoIzgradnje: parseInt($("leto").value, 10),
+      lega: $("lega").value,
+      parking: $("parking").checked,
+      garaza: $("garaza").checked,
+      novogradnja: $("novogradnja").checked,
+    };
+    const problems = [];
+    if (!(input.povrsina >= 15 && input.povrsina <= 400)) problems.push(T[lang].errArea);
+    if (!(input.letoIzgradnje >= 1500 && input.letoIzgradnje <= model.refYear + 3)) problems.push(T[lang].errYear(model.refYear + 3));
+    if (problems.length) {
+      $("price").textContent = "–";
+      $("perm2").textContent = "";
+      $("range").innerHTML = `<span class="error">${problems.join(" ")}</span>`;
+      $("bar").style.visibility = "hidden";
+      $("reliability").innerHTML = "";
+      $("warnings").innerHTML = "";
+      return;
+    }
+    const r = estimate(model, input);
+    $("price").textContent = f.eur(r.price, 1000);
+    $("perm2").textContent = T[lang].perM2(f.eur(r.pricePerM2, 10));
+    $("range").innerHTML = T[lang].range(f.eur(r.lo, 1000), f.eur(r.hi, 1000));
+
+    const min = r.lo * 0.85, max = r.hi * 1.1, pos = (v) => ((v - min) / (max - min)) * 100;
+    $("bar").style.visibility = "visible";
+    $("band").style.left = pos(r.lo) + "%";
+    $("band").style.width = (pos(r.hi) - pos(r.lo)) + "%";
+    $("mark").style.left = pos(r.price) + "%";
+    $("endLo").style.left = pos(r.lo) + "%";
+    $("endLo").textContent = f.eur(r.lo, 1000);
+    $("endHi").style.left = pos(r.hi) + "%";
+    $("endHi").textContent = f.eur(r.hi, 1000);
+
+    $("reliability").innerHTML = r.warnings.length
+      ? `<span class="chip chip-warn"><span aria-hidden="true">!</span> ${T[lang].warn}</span>`
+      : `<span class="chip chip-ok"><span aria-hidden="true">✓</span> ${T[lang].ok}</span>`;
+    $("warnings").innerHTML = "";
+    r.warnings.forEach((w) => {
+      const li = document.createElement("li");
+      li.textContent = T[lang].w[w.code](w, f);
+      $("warnings").appendChild(li);
+    });
+  }
+
+  // ---- language ------------------------------------------------------------------------------
+  function setLang(next, remember) {
+    lang = T[next] ? next : "en";
+    f = formatter(lang);
+    if (remember) { try { localStorage.setItem("lang", lang); } catch (e) { /* storage unavailable */ } }
+    renderStatic();
+    renderEstimate();
+  }
+  document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang, true)));
+
+  $("leto").addEventListener("input", () => {
+    if (parseInt($("leto").value, 10) >= model.refYear - 1) $("novogradnja").checked = true;
+    renderEstimate();
+  });
+  ["ko", "povrsina", "lega", "parking", "garaza", "novogradnja"].forEach((id) => $(id).addEventListener("input", renderEstimate));
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+
+  let initial = new URLSearchParams(location.search).get("lang");
+  if (!initial) { try { initial = localStorage.getItem("lang"); } catch (e) { initial = null; } }
+  setLang(initial || "en", false);
+})();
+</script>
+</body>
+</html>
