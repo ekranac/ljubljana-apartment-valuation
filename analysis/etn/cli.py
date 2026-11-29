@@ -3,7 +3,7 @@
 import argparse
 
 from . import config as C
-from . import eda, export, validate
+from . import eda, export, insights, validate
 from .clean import clean
 from .load import load_raw
 
@@ -60,7 +60,12 @@ def run_export() -> None:
     print(f"Indeks ({r['ref_quarter']}): {r['index_now']:.0f} | {r['path']} ({r['size_kb']} KB)")
 
 
-STEPS = {"clean": run_clean, "eda": run_eda, "model": run_model, "export": run_export}
+def run_insights() -> None:
+    import json
+    print(json.dumps(insights.run(), indent=2, ensure_ascii=False))
+
+
+STEPS = {"clean": run_clean, "eda": run_eda, "insights": run_insights, "model": run_model, "export": run_export}
 
 
 def main() -> None:
