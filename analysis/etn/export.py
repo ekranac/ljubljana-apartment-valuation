@@ -5,7 +5,6 @@ figures are inlined. A parity test runs the page's JavaScript predictor in Node 
 fails the build if it does not reproduce the Python/LightGBM predictions.
 """
 
-import base64
 import json
 import subprocess
 from pathlib import Path
@@ -14,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as C
-from .eda import LANGS, _ko_name, fig_path
+from .eda import _ko_name
 from .features import RARE_KO_MIN, add_index, load, nowcast
 from .models import LGBM
 from .price_index import hedonic_index
@@ -52,12 +51,6 @@ def _vectors(model: LGBM, df: pd.DataFrame) -> list[list]:
     for c in ("ko", "lega"):
         x[c] = x[c].cat.codes.astype(float).where(x[c].notna(), np.nan)
     return [[None if pd.isna(v) else float(v) for v in row] for row in x.to_numpy()]
-
-
-# --- formatting --------------------------------------------------------------------
-
-def _data_uri(path: Path) -> str:
-    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
 
 
 # --- build ---------------------------------------------------------------------------
@@ -191,9 +184,9 @@ def build_report(model: dict, fitted: dict) -> dict:
         weak = bool(r["MdAPE"] > 0.11 or r["pokritost_cqr"] < 0.78 or key == "newBuild")
         segments.append({"key": key, "n": int(r["n"]), "mdape": r["MdAPE"], "cov": r["pokritost_cqr"], "weak": weak})
 
+    charts = _chart_data(log)
     q = pd.read_csv(C.REPORTS_DIR / "eda_cetrtletja.csv", index_col=0)
     area = pd.read_csv(C.REPORTS_DIR / "eda_povrsina.csv", index_col=0)
-    figs = {lang: [_data_uri(fig_path(k, lang)) for k in ("quarterly", "ko", "area")] for lang in LANGS}
     report = {
         "nRaw": int(log.iloc[0]["poslov_pred"]), "nMarket": fitted["n_market"], "nReview": fitted["n_review"],
         "nTrain": s["n_train"], "nTest": s["n_test"], "n2026": c26["n"], "refQuarter": model["refQuarter"],
@@ -204,11 +197,55 @@ def build_report(model: dict, fitted: dict) -> dict:
         "rndMdape": rnd["MdAPE"], "rndBias": rnd["pristranskost"],
         "noidxMdape": noidx["MdAPE"], "noidxBias": noidx["pristranskost"],
         "rmseTop10": s["rmse_delez_top10"], "rmseEur": best["RMSE_eur"], "nTrees": s["n_estimators"],
-        "models": models, "segments": segments, "figures": figs,
+        "models": models, "segments": segments, "charts": charts,
         "qFirst": q["mediana"].iloc[0], "qLast": q["mediana"].iloc[-2],  # last complete quarter
         "areaSmall": area["rel_mediana"].iloc[0] - 1, "areaLarge": area["rel_mediana"].iloc[-1] - 1,
     }
     return json.loads(json.dumps(report, default=float))
+
+
+FUNNEL_STEPS = [  # (step name in cleaning_log.csv, key the page translates)
+    ("Vsi kupoprodajni posli", "all"),
+    ("Obdobje 2018–2026", "period"),
+    ("MOL", "ljubljana"),
+    ("Prosti trg", "openMarket"),
+    ("Tržnost", "marketPrice"),
+    ("Natanko eno stanovanje", "oneApartment"),
+    ("Cena/m² – robustni osamelci", "quality"),
+    ("Tržnost 5 → ločen nabor", "verified"),
+]
+
+
+def _chart_data(log: pd.DataFrame) -> dict:
+    """Raw series for the CSS charts on the page."""
+    q = pd.read_csv(C.REPORTS_DIR / "eda_cetrtletja.csv", index_col=0)
+    ko = pd.read_csv(C.REPORTS_DIR / "eda_katastrske_obcine.csv", index_col=0)
+    area = pd.read_csv(C.REPORTS_DIR / "eda_povrsina.csv", index_col=0)
+    eda_summary = json.loads((C.REPORTS_DIR / "eda_povzetek.json").read_text())
+
+    quarters = [{
+        "q": f"{k[:4]} Q{k[-1]}", "med": float(r["mediana"]), "p25": float(r["p25"]), "p75": float(r["p75"]),
+        "n": int(r["n"]), "verifiedShare": float(r["n_trzni"] / r["n"]) if pd.notna(r["n_trzni"]) else 0.0,
+    } for k, r in q.iterrows()]
+    quarters[-1]["incomplete"] = True  # reporting lag
+
+    reliable = ko[ko["zanesljivo"]].sort_values("mediana_late", ascending=False)
+    kos = [{"label": _ko_name(k) + (f" ({KO_ALIASES[k]})" if k in KO_ALIASES else ""),
+            "med": float(r["mediana_late"]), "growth": float(r["rast"]), "fastest": k == eda_summary["fastest_ko"]}
+           for k, r in reliable.iterrows()]
+
+    by_step = log.set_index("korak_ime")["poslov_po"]
+    funnel = [{"key": key, "n": int(by_step[name])} for name, key in FUNNEL_STEPS]
+
+    return {
+        "quarters": quarters,
+        "ko": kos, "koTotal": int(len(ko)),
+        "area": [{"bin": b, "rel": float(r["rel_mediana"] - 1), "n": int(r["n"])} for b, r in area.iterrows()],
+        "elasticity": eda_summary["elasticity"],
+        "udmatShare": eda_summary["udmat_new_build_share"],
+        "funnel": funnel,
+        "insights": json.loads((C.REPORTS_DIR / "insights.json").read_text()),
+    }
 
 
 def _inline_json(obj) -> str:
